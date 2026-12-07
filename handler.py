@@ -4,7 +4,7 @@ import io
 import urllib.request
 import torch
 import runpod
-from PIL import Image
+from PIL import Image, ImageOps
 from diffusers import Flux2KleinPipeline
 
 MODEL_ID = "black-forest-labs/FLUX.2-klein-4B"
@@ -49,7 +49,9 @@ def load_image(source: str) -> Image.Image:
         if "," in source:
             source = source.split(",", 1)[1]
         data = base64.b64decode(source)
-    return Image.open(io.BytesIO(data)).convert("RGB")
+    img = Image.open(io.BytesIO(data))
+    img = ImageOps.exif_transpose(img)
+    return img.convert("RGB")
 
 
 def fit_dimensions(img: Image.Image, max_side: int = 1024) -> tuple[int, int]:
