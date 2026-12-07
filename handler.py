@@ -62,18 +62,23 @@ def fit_dimensions(img: Image.Image, max_side: int = 1024) -> tuple[int, int]:
 
 
 def build_auto_prompt(products: list[dict]) -> str:
-    """Automatically constructs a multi-reference placement prompt from product metadata."""
-    placements = []
-    for idx, item in enumerate(products, start=2):
-        name = item.get("name", "product")
-        zone = item.get("placement", "in a natural open spot on the floor")
-        placements.append(f"place the {name} from image {idx} {zone}")
+    """Universal prompt that places any 1 or more products naturally into the room."""
+    if len(products) == 1:
+        name = products[0].get("name", "product")
+        items_text = f"the {name} from image 2"
+    else:
+        refs = [
+            f"the {item.get('name', 'product')} from image {idx}"
+            for idx, item in enumerate(products, start=2)
+        ]
+        items_text = ", ".join(refs[:-1]) + f", and {refs[-1]}"
 
-    joined = ", and ".join(placements)
     return (
-        f"Keep the room, walls, floor, and existing furniture in image 1 unchanged. "
-        f"Realistically {joined}, matched to the room's scale, perspective, and lighting "
-        f"with natural contact shadows."
+        f"Keep the existing room architecture, walls, floor, lighting, and current furniture "
+        f"in image 1 completely unchanged. Naturally place {items_text} into suitable open spaces "
+        f"in the room where each item functionally and aesthetically belongs, scaled realistically "
+        f"to the room proportions, aligned with the room's perspective, and grounded with natural "
+        f"contact shadows and matching ambient lighting."
     )
 
 
