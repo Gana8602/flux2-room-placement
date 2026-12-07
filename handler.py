@@ -73,12 +73,15 @@ def build_auto_prompt(products: list[dict]) -> str:
         ]
         items_text = ", ".join(refs[:-1]) + f", and {refs[-1]}"
 
+    # Strictly instruct the model to place each product once without duplicating it.
     return (
         f"Keep the existing room architecture, walls, floor, lighting, and current furniture "
         f"in image 1 completely unchanged. Naturally place {items_text} into suitable open spaces "
         f"in the room where each item functionally and aesthetically belongs, scaled realistically "
         f"to the room proportions, aligned with the room's perspective, and grounded with natural "
-        f"contact shadows and matching ambient lighting."
+        f"contact shadows and matching ambient lighting. "
+        f"Place each referenced product strictly once—do not duplicate, repeat, or generate "
+        f"extra copies of any product in the room."
     )
 
 
