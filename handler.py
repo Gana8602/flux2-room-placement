@@ -87,15 +87,39 @@ def build_auto_prompt(products: list[dict]) -> str:
     )
 
 
-def build_replace_prompt(target_name: str, replacement_products: list[dict]) -> str:
-    """Prompt that replaces only the selected product in the generated room."""
+def _describe_point(point: dict | None) -> str:
+    """Converts normalized (x, y) in [0, 1] into a clear spatial description."""
+    if not isinstance(point, dict):
+        return ""
+    try:
+        x = float(point.get("x", 0.5))
+        y = float(point.get("y", 0.5))
+    except (TypeError, ValueError):
+        return ""
+
+    horiz = "left" if x < 0.35 else ("right" if x > 0.65 else "center")
+    vert = "top" if y < 0.35 else ("bottom" if y > 0.65 else "middle")
+    return (
+        f"located at the {vert}-{horiz} area of the image "
+        f"(x={round(x * 100)}%, y={round(y * 100)}%)"
+    )
+
+
+def build_replace_prompt(
+    target_name: str,
+    replacement_products: list[dict],
+    replace_point: dict | None = None,
+) -> str:
+    """Prompt that replaces only the selected product at the marked image spot."""
     new_name = replacement_products[0].get("name", "product")
+    loc = _describe_point(replace_point)
+    location_clause = f" {loc}" if loc else ""
     return (
         f"Keep the entire room in image 1—including architecture, walls, floor, lighting, "
         f"and all other furniture—completely unchanged. "
-        f"Replace only the {target_name} in image 1 with the {new_name} from image 2, "
-        f"matching the exact position, scale, perspective, contact shadows, and ambient lighting. "
-        f"Do not duplicate any item."
+        f"Replace only the {target_name}{location_clause} in image 1 with the {new_name} "
+        f"from image 2, matching the exact position, scale, perspective, contact shadows, "
+        f"and ambient lighting. Do not duplicate any item."
     )
 
 
@@ -112,10 +136,11 @@ def handler(job):
 
     mode = job_input.get("mode", "place")
     replace_target = job_input.get("replace_target", "")
+    replace_point = job_input.get("replace_point")
     if job_input.get("prompt"):
         prompt = job_input["prompt"]
     elif mode == "replace" and replace_target:
-        prompt = build_replace_prompt(replace_target, products)
+        prompt = build_replace_prompt(replace_target, products, replace_point)
     else:
         prompt = build_auto_prompt(products)
     width, height = fit_dimensions(room_img, max_side=1024)
