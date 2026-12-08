@@ -72,26 +72,38 @@ def fit_dimensions(img: Image.Image, max_side: int = 1024) -> tuple[int, int]:
 
 
 def build_auto_prompt(products: list[dict]) -> str:
-    """Universal prompt that places any 1 or more products naturally into the room."""
-    if len(products) == 1:
+    """Universal prompt that places each product strictly once with distinct zones."""
+    n = len(products)
+    if n == 1:
         name = products[0].get("name", "product")
-        items_text = f"the {name} from image 2"
-    else:
-        refs = [
-            f"the {item.get('name', 'product')} from image {idx}"
-            for idx, item in enumerate(products, start=2)
-        ]
-        items_text = ", ".join(refs[:-1]) + f", and {refs[-1]}"
+        return (
+            f"Keep the existing room architecture, walls, floor, lighting, and current furniture "
+            f"in image 1 completely unchanged. Place STRICTLY ONE single copy of the {name} from image 2 "
+            f"into a suitable open spot in the room, scaled realistically to room proportions, "
+            f"aligned with perspective, and grounded with natural contact shadows. "
+            f"Count requirement: exactly 1 copy of the product from image 2—do NOT duplicate it or place 2 copies."
+        )
 
-    # Strictly instruct the model to place each product once without duplicating it.
+    zone_hints = [
+        "in the left open area",
+        "in the center or right open area well separated from image 2",
+        "in its functional wall, ceiling, or accent position",
+        "in a distinct non-overlapping space",
+    ]
+    bullet_lines = []
+    for idx, item in enumerate(products, start=2):
+        name = item.get("name", "product")
+        zone = zone_hints[min(idx - 2, len(zone_hints) - 1)]
+        bullet_lines.append(f"- image {idx} ({name}): place strictly ONCE {zone}.")
+    plan = " ".join(bullet_lines)
+
     return (
         f"Keep the existing room architecture, walls, floor, lighting, and current furniture "
-        f"in image 1 completely unchanged. Naturally place {items_text} into suitable open spaces "
-        f"in the room where each item functionally and aesthetically belongs, scaled realistically "
-        f"to the room proportions, aligned with the room's perspective, and grounded with natural "
-        f"contact shadows and matching ambient lighting. "
-        f"Place each referenced product strictly once—do not duplicate, repeat, or generate "
-        f"extra copies of any product in the room."
+        f"in image 1 completely unchanged. You MUST place ALL {n} distinct products listed below, "
+        f"each appearing EXACTLY ONCE in a separate non-overlapping position with realistic scale, "
+        f"perspective, ambient lighting, and natural contact shadows: {plan} "
+        f"Mandatory check: all {n} items from image 2 through image {n + 1} must be clearly visible "
+        f"together—never omit any of the {n} products and never repeat or duplicate any item."
     )
 
 
@@ -132,24 +144,36 @@ def build_replace_prompt(
 
 
 def build_styled_room_prompt(products: list[dict]) -> str:
-    """Generates a cohesive styled room around the selected products without a room photo."""
-    if len(products) == 1:
+    """Generates a cohesive styled room with every selected product strictly once."""
+    n = len(products)
+    if n == 1:
         name = products[0].get("name", "product")
-        items_text = f"the {name} from image 1"
-    else:
-        refs = [
-            f"the {item.get('name', 'product')} from image {idx}"
-            for idx, item in enumerate(products, start=1)
-        ]
-        items_text = ", ".join(refs[:-1]) + f", and {refs[-1]}"
+        return (
+            f"Create a photorealistic, modern, warmly lit interior room scene featuring STRICTLY ONE "
+            f"single copy of the {name} from image 1 as the centerpiece. Preserve its exact design, "
+            f"colors, materials, and proportions with natural daylight, realistic textures, and soft "
+            f"contact shadows. Do NOT duplicate the item."
+        )
+
+    zone_hints = [
+        "on the left/center area",
+        "on the right/adjacent area without overlapping",
+        "in its natural wall, ceiling, or accent placement",
+        "in a separate balanced space",
+    ]
+    bullet_lines = []
+    for idx, item in enumerate(products, start=1):
+        name = item.get("name", "product")
+        zone = zone_hints[min(idx - 1, len(zone_hints) - 1)]
+        bullet_lines.append(f"- image {idx} ({name}): place strictly ONCE {zone}.")
+    plan = " ".join(bullet_lines)
 
     return (
-        f"Create a photorealistic, modern, warmly lit interior room scene featuring {items_text} "
-        f"arranged naturally together in a cohesive, tastefully styled space. "
-        f"Preserve the exact design, colors, materials, and proportions of each referenced product, "
-        f"with natural daylight, realistic floor and wall textures, soft contact shadows, and "
-        f"balanced architectural perspective. Place each referenced product strictly once—do not "
-        f"duplicate or repeat any item."
+        f"Create a photorealistic, modern, warmly lit interior room scene showcasing ALL {n} "
+        f"distinct products below, each placed EXACTLY ONCE in separate non-overlapping positions "
+        f"with preserved design, colors, materials, realistic scale, and natural shadows: {plan} "
+        f"Every single one of the {n} products from image 1 through image {n} must appear clearly "
+        f"once—never skip any item and never duplicate any item."
     )
 
 
@@ -182,7 +206,7 @@ def handler(job):
             prompt = job_input["prompt"]
         else:
             prompt = build_styled_room_prompt(products)
-    steps = int(job_input.get("steps", 4))
+    steps = int(job_input.get("steps", 6))
     seed = job_input.get("seed")
 
     generator = None
