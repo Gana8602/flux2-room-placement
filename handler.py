@@ -131,27 +131,57 @@ def build_replace_prompt(
     )
 
 
+def build_styled_room_prompt(products: list[dict]) -> str:
+    """Generates a cohesive styled room around the selected products without a room photo."""
+    if len(products) == 1:
+        name = products[0].get("name", "product")
+        items_text = f"the {name} from image 1"
+    else:
+        refs = [
+            f"the {item.get('name', 'product')} from image {idx}"
+            for idx, item in enumerate(products, start=1)
+        ]
+        items_text = ", ".join(refs[:-1]) + f", and {refs[-1]}"
+
+    return (
+        f"Create a photorealistic, modern, warmly lit interior room scene featuring {items_text} "
+        f"arranged naturally together in a cohesive, tastefully styled space. "
+        f"Preserve the exact design, colors, materials, and proportions of each referenced product, "
+        f"with natural daylight, realistic floor and wall textures, soft contact shadows, and "
+        f"balanced architectural perspective. Place each referenced product strictly once—do not "
+        f"duplicate or repeat any item."
+    )
+
+
 def handler(job):
     job_input = job.get("input", {})
     room_src = job_input.get("room_image")
     products = job_input.get("products", [])
 
-    if not room_src or not products:
-        return {"error": "'room_image' and at least one item in 'products' are required."}
-
-    room_img = load_image(room_src)
-    ref_images = [room_img] + [load_image(p["image"]) for p in products]
+    if not products:
+        return {"error": "At least one item in 'products' is required."}
 
     mode = job_input.get("mode", "place")
     replace_target = job_input.get("replace_target", "")
     replace_point = job_input.get("replace_point")
-    if job_input.get("prompt"):
-        prompt = job_input["prompt"]
-    elif mode == "replace" and replace_target:
-        prompt = build_replace_prompt(replace_target, products, replace_point)
+
+    if room_src:
+        room_img = load_image(room_src)
+        ref_images = [room_img] + [load_image(p["image"]) for p in products]
+        width, height = fit_dimensions(room_img, max_side=1024)
+        if job_input.get("prompt"):
+            prompt = job_input["prompt"]
+        elif mode == "replace" and replace_target:
+            prompt = build_replace_prompt(replace_target, products, replace_point)
+        else:
+            prompt = build_auto_prompt(products)
     else:
-        prompt = build_auto_prompt(products)
-    width, height = fit_dimensions(room_img, max_side=1024)
+        ref_images = [load_image(p["image"]) for p in products]
+        width, height = 1024, 768
+        if job_input.get("prompt"):
+            prompt = job_input["prompt"]
+        else:
+            prompt = build_styled_room_prompt(products)
     steps = int(job_input.get("steps", 4))
     seed = job_input.get("seed")
 
