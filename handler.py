@@ -87,6 +87,18 @@ def build_auto_prompt(products: list[dict]) -> str:
     )
 
 
+def build_replace_prompt(target_name: str, replacement_products: list[dict]) -> str:
+    """Prompt that replaces only the selected product in the generated room."""
+    new_name = replacement_products[0].get("name", "product")
+    return (
+        f"Keep the entire room in image 1—including architecture, walls, floor, lighting, "
+        f"and all other furniture—completely unchanged. "
+        f"Replace only the {target_name} in image 1 with the {new_name} from image 2, "
+        f"matching the exact position, scale, perspective, contact shadows, and ambient lighting. "
+        f"Do not duplicate any item."
+    )
+
+
 def handler(job):
     job_input = job.get("input", {})
     room_src = job_input.get("room_image")
@@ -98,7 +110,14 @@ def handler(job):
     room_img = load_image(room_src)
     ref_images = [room_img] + [load_image(p["image"]) for p in products]
 
-    prompt = job_input.get("prompt") or build_auto_prompt(products)
+    mode = job_input.get("mode", "place")
+    replace_target = job_input.get("replace_target", "")
+    if job_input.get("prompt"):
+        prompt = job_input["prompt"]
+    elif mode == "replace" and replace_target:
+        prompt = build_replace_prompt(replace_target, products)
+    else:
+        prompt = build_auto_prompt(products)
     width, height = fit_dimensions(room_img, max_side=1024)
     steps = int(job_input.get("steps", 4))
     seed = job_input.get("seed")
