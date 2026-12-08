@@ -11,7 +11,7 @@ MODEL_ID = "black-forest-labs/FLUX.2-klein-4B"
 
 
 def get_cached_model_path(model_id: str) -> str:
-    """Resolves RunPod's pre-cached Hugging Face snapshot path for offline loading."""
+    """Resolves RunPod's pre-cached Hugging Face snapshot path if valid, else returns model_id."""
     cache_dir = f"/runpod-volume/huggingface-cache/hub/models--{model_id.replace('/', '--')}"
     refs_main = os.path.join(cache_dir, "refs", "main")
     snapshots_dir = os.path.join(cache_dir, "snapshots")
@@ -19,22 +19,30 @@ def get_cached_model_path(model_id: str) -> str:
     if os.path.exists(refs_main):
         with open(refs_main, "r") as f:
             commit_hash = f.read().strip()
-        return os.path.join(snapshots_dir, commit_hash)
+        candidate = os.path.join(snapshots_dir, commit_hash)
+        if os.path.isdir(candidate) and os.path.exists(
+            os.path.join(candidate, "model_index.json")
+        ):
+            return candidate
 
-    if os.path.exists(snapshots_dir):
-        snapshots = os.listdir(snapshots_dir)
-        if snapshots:
-            return os.path.join(snapshots_dir, snapshots[0])
+    if os.path.isdir(snapshots_dir):
+        for snap in os.listdir(snapshots_dir):
+            candidate = os.path.join(snapshots_dir, snap)
+            if os.path.isdir(candidate) and os.path.exists(
+                os.path.join(candidate, "model_index.json")
+            ):
+                return candidate
 
     return model_id
 
 
 MODEL_PATH = get_cached_model_path(MODEL_ID)
+IS_LOCAL_CACHE = MODEL_PATH != MODEL_ID and os.path.isdir(MODEL_PATH)
 
 pipe = Flux2KleinPipeline.from_pretrained(
     MODEL_PATH,
-    torch_dtype=torch.bfloat16,
-    local_files_only=os.path.exists(MODEL_PATH),
+    dtype=torch.bfloat16,
+    local_files_only=IS_LOCAL_CACHE,
 )
 pipe.to("cuda")
 
